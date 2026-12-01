@@ -13,9 +13,11 @@ try:
 except ImportError:  # pragma: no cover
     gpd = None
 import networkx as nx
+import numpy as np
+import shapely
 from pyproj import Transformer
 from shapely.geometry import LineString, MultiLineString, Polygon, mapping, shape
-from shapely.ops import transform as shapely_transform, unary_union
+from shapely.ops import unary_union
 
 
 @dataclass
@@ -37,6 +39,13 @@ class AccessibilityAgent:
 
     def __init__(self) -> None:
         self._to_utm = Transformer.from_crs("EPSG:4326", "EPSG:32644", always_xy=True)
+
+    def _project_to_utm(self, geom: Any) -> Any:
+        def _coords_to_utm(coords: np.ndarray) -> np.ndarray:
+            easting, northing = self._to_utm.transform(coords[:, 0], coords[:, 1])
+            return np.column_stack((easting, northing))
+
+        return shapely.transform(geom, _coords_to_utm)
 
     def run(
         self,
@@ -87,7 +96,7 @@ class AccessibilityAgent:
 
         flood_union_wgs = unary_union(flood_geoms_wgs) if flood_geoms_wgs else None
         flood_union_utm = (
-            shapely_transform(self._to_utm.transform, flood_union_wgs)
+            self._project_to_utm(flood_union_wgs)
             if flood_union_wgs is not None
             else None
         )
@@ -114,7 +123,7 @@ class AccessibilityAgent:
             for line in lines:
                 if len(line.coords) < 2:
                     continue
-                line_utm = shapely_transform(self._to_utm.transform, line)
+                line_utm = self._project_to_utm(line)
                 length_m = max(float(line_utm.length), 1.0)
 
                 overlap_ratio = 0.0
@@ -229,7 +238,7 @@ class AccessibilityAgent:
                     ]
                     if polys:
                         return polys
-            except Exception:
+            except (OSError, ValueError, TypeError):
                 pass
         try:
             raw = json.loads(path.read_text(encoding="utf-8"))
@@ -240,7 +249,7 @@ class AccessibilityAgent:
                 if isinstance(g, Polygon) or g.geom_type == "MultiPolygon":
                     polys.append(g)
             return polys
-        except Exception:
+        except (OSError, json.JSONDecodeError, KeyError, TypeError, ValueError):
             return []
 
     def _load_road_features(self, path: Path) -> list[dict[str, Any]]:
@@ -253,5 +262,5 @@ class AccessibilityAgent:
             if raw.get("type") == "Feature":
                 return [raw]
             return []
-        except Exception:
+        except (OSError, json.JSONDecodeError, TypeError):
             return []

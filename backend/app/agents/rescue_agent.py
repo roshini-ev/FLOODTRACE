@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import json
 import math
 import uuid
 from dataclasses import dataclass
@@ -56,7 +55,6 @@ class RescueDecisionAgent:
     ) -> dict[str, Any]:
         logs: list[str] = []
         geo_by_det = {g.detection_id: g for g in geolocations}
-        det_by_id = {d.id: d for d in detections}
 
         # Prioritize located people first, then high-severity damaged structures with coordinates
         candidates: list[dict[str, Any]] = []

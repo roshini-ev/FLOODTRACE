@@ -30,6 +30,108 @@ interface DisasterMapProps {
 }
 
 const VELACHERY_CENTER: [number, number] = [80.2206, 12.9756];
+const DYNAMIC_LAYER_IDS = ["flood-fill", "flood-outline", "roads-layer", "routes-layer"] as const;
+const DYNAMIC_SOURCE_IDS = ["flood-src", "roads-src", "routes-src"] as const;
+
+function clearDynamicMapData(map: maplibregl.Map): void {
+  for (const id of DYNAMIC_LAYER_IDS) {
+    if (map.getLayer(id)) map.removeLayer(id);
+  }
+  for (const src of DYNAMIC_SOURCE_IDS) {
+    if (map.getSource(src)) map.removeSource(src);
+  }
+}
+
+function syncFloodLayer(
+  map: maplibregl.Map,
+  floodZonesGeoJson: DisasterMapProps["floodZonesGeoJson"]
+): void {
+  if (!floodZonesGeoJson || floodZonesGeoJson.features.length === 0) return;
+  map.addSource("flood-src", {
+    type: "geojson",
+    data: floodZonesGeoJson as unknown as GeoJSON.FeatureCollection,
+  });
+  map.addLayer({
+    id: "flood-fill",
+    type: "fill",
+    source: "flood-src",
+    paint: { "fill-color": "#0284c7", "fill-opacity": 0.32 },
+  });
+  map.addLayer({
+    id: "flood-outline",
+    type: "line",
+    source: "flood-src",
+    paint: { "line-color": "#38bdf8", "line-width": 1.5 },
+  });
+}
+
+function syncRoadsLayer(map: maplibregl.Map, roadSegments: RoadSegment[]): void {
+  if (roadSegments.length === 0) return;
+  const roadFc: GeoJSON.FeatureCollection = {
+    type: "FeatureCollection",
+    features: roadSegments.map((r) => ({
+      type: "Feature",
+      properties: { id: r.id, name: r.road_name, status: r.accessibility_status },
+      geometry: r.geometry,
+    })),
+  };
+  map.addSource("roads-src", { type: "geojson", data: roadFc });
+  map.addLayer({
+    id: "roads-layer",
+    type: "line",
+    source: "roads-src",
+    paint: {
+      "line-width": 3.5,
+      "line-color": [
+        "match",
+        ["get", "status"],
+        "flooded",
+        "#ef4444",
+        "potentially_blocked",
+        "#f59e0b",
+        "accessible",
+        "#22c55e",
+        "#94a3b8",
+      ],
+    },
+  });
+}
+
+function syncRoutesLayer(
+  map: maplibregl.Map,
+  rescueRecommendations: RescueRecommendation[],
+  selectedRouteId?: string | null
+): void {
+  const routeFeatures = rescueRecommendations
+    .filter((r) => r.recommended_route !== null)
+    .map((r) => ({
+      ...r.recommended_route!,
+      properties: {
+        ...r.recommended_route!.properties,
+        id: r.id,
+        selected: r.id === selectedRouteId ? 1 : 0,
+      },
+    }));
+  if (routeFeatures.length === 0) return;
+
+  map.addSource("routes-src", {
+    type: "geojson",
+    data: {
+      type: "FeatureCollection",
+      features: routeFeatures as unknown as GeoJSON.Feature[],
+    },
+  });
+  map.addLayer({
+    id: "routes-layer",
+    type: "line",
+    source: "routes-src",
+    paint: {
+      "line-color": ["case", ["==", ["get", "selected"], 1], "#22d3ee", "#38bdf8"],
+      "line-width": ["case", ["==", ["get", "selected"], 1], 5, 3],
+      "line-dasharray": [2, 1.5],
+    },
+  });
+}
 
 export function DisasterMap({
   center = VELACHERY_CENTER,
@@ -47,6 +149,10 @@ export function DisasterMap({
   const containerRef = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<maplibregl.Map | null>(null);
   const markersRef = useRef<maplibregl.Marker[]>([]);
+  const onSelectRescueRef = useRef(onSelectRescue);
+  const onSelectDamageRef = useRef(onSelectDamage);
+  onSelectRescueRef.current = onSelectRescue;
+  onSelectDamageRef.current = onSelectDamage;
 
   useEffect(() => {
     if (!containerRef.current || mapRef.current) return;
@@ -96,126 +202,11 @@ export function DisasterMap({
     if (!map) return;
 
     const syncLayers = () => {
-      // Remove existing dynamic layers/sources safely
-      const dynamicIds = [
-        "flood-fill",
-        "flood-outline",
-        "roads-layer",
-        "routes-layer",
-      ];
-      for (const id of dynamicIds) {
-        if (map.getLayer(id)) map.removeLayer(id);
-      }
-      for (const src of ["flood-src", "roads-src", "routes-src"]) {
-        if (map.getSource(src)) map.removeSource(src);
-      }
+      clearDynamicMapData(map);
+      if (layers.floodZones) syncFloodLayer(map, floodZonesGeoJson);
+      if (layers.roads) syncRoadsLayer(map, roadSegments);
+      if (layers.routes) syncRoutesLayer(map, rescueRecommendations, selectedRouteId);
 
-      // 1. Flood Zones
-      if (layers.floodZones && floodZonesGeoJson && floodZonesGeoJson.features.length > 0) {
-        map.addSource("flood-src", {
-          type: "geojson",
-          data: floodZonesGeoJson as unknown as GeoJSON.FeatureCollection,
-        });
-        map.addLayer({
-          id: "flood-fill",
-          type: "fill",
-          source: "flood-src",
-          paint: {
-            "fill-color": "#0284c7",
-            "fill-opacity": 0.32,
-          },
-        });
-        map.addLayer({
-          id: "flood-outline",
-          type: "line",
-          source: "flood-src",
-          paint: {
-            "line-color": "#38bdf8",
-            "line-width": 1.5,
-          },
-        });
-      }
-
-      // 2. Road Segments
-      if (layers.roads && roadSegments.length > 0) {
-        const roadFc: GeoJSON.FeatureCollection = {
-          type: "FeatureCollection",
-          features: roadSegments.map((r) => ({
-            type: "Feature",
-            properties: {
-              id: r.id,
-              name: r.road_name,
-              status: r.accessibility_status,
-            },
-            geometry: r.geometry,
-          })),
-        };
-        map.addSource("roads-src", { type: "geojson", data: roadFc });
-        map.addLayer({
-          id: "roads-layer",
-          type: "line",
-          source: "roads-src",
-          paint: {
-            "line-width": 3.5,
-            "line-color": [
-              "match",
-              ["get", "status"],
-              "flooded",
-              "#ef4444",
-              "potentially_blocked",
-              "#f59e0b",
-              "accessible",
-              "#22c55e",
-              "#94a3b8",
-            ],
-          },
-        });
-      }
-
-      // 3. Rescue Routes
-      if (layers.routes && rescueRecommendations.length > 0) {
-        const routeFeatures = rescueRecommendations
-          .filter((r) => r.recommended_route !== null)
-          .map((r) => ({
-            ...r.recommended_route!,
-            properties: {
-              ...r.recommended_route!.properties,
-              id: r.id,
-              selected: r.id === selectedRouteId ? 1 : 0,
-            },
-          }));
-        if (routeFeatures.length > 0) {
-          map.addSource("routes-src", {
-            type: "geojson",
-            data: {
-              type: "FeatureCollection",
-              features: routeFeatures as unknown as GeoJSON.Feature[],
-            },
-          });
-          map.addLayer({
-            id: "routes-layer",
-            type: "line",
-            source: "routes-src",
-            paint: {
-              "line-color": [
-                "case",
-                ["==", ["get", "selected"], 1],
-                "#22d3ee",
-                "#38bdf8",
-              ],
-              "line-width": [
-                "case",
-                ["==", ["get", "selected"], 1],
-                5,
-                3,
-              ],
-              "line-dasharray": [2, 1.5],
-            },
-          });
-        }
-      }
-
-      // 4. Markers (People / Rescue Priority & Damage)
       markersRef.current.forEach((m) => m.remove());
       markersRef.current = [];
 
@@ -235,14 +226,12 @@ export function DisasterMap({
                 : "bg-sky-500 border-sky-100";
           el.className = `w-6 h-6 rounded-full border-2 text-[10px] font-bold text-white flex items-center justify-center shadow ${bg}`;
           el.textContent = String(r.priority_rank);
-          el.onclick = () => onSelectRescue?.(r);
-          const marker = new maplibregl.Marker({ element: el })
-            .setLngLat([r.longitude, r.latitude])
-            .addTo(map);
-          markersRef.current.push(marker);
+          el.onclick = () => onSelectRescueRef.current?.(r);
+          markersRef.current.push(
+            new maplibregl.Marker({ element: el }).setLngLat([r.longitude, r.latitude]).addTo(map)
+          );
         });
 
-        // Also show located people not in rescue list
         geolocations
           .filter((g) => g.label === "person" && g.latitude != null && g.longitude != null)
           .forEach((g) => {
@@ -250,10 +239,9 @@ export function DisasterMap({
             if (seenCoords.has(key)) return;
             const el = document.createElement("div");
             el.className = "w-3.5 h-3.5 rounded-full bg-sky-400 border border-white";
-            const marker = new maplibregl.Marker({ element: el })
-              .setLngLat([g.longitude!, g.latitude!])
-              .addTo(map);
-            markersRef.current.push(marker);
+            markersRef.current.push(
+              new maplibregl.Marker({ element: el }).setLngLat([g.longitude!, g.latitude!]).addTo(map)
+            );
           });
       }
 
@@ -272,11 +260,10 @@ export function DisasterMap({
                   ? "bg-blue-500 border-blue-200"
                   : "bg-slate-600 border-slate-300";
           el.className = `w-4 h-4 rotate-45 border ${color}`;
-          el.onclick = () => onSelectDamage?.(d);
-          const marker = new maplibregl.Marker({ element: el })
-            .setLngLat([d.longitude, d.latitude])
-            .addTo(map);
-          markersRef.current.push(marker);
+          el.onclick = () => onSelectDamageRef.current?.(d);
+          markersRef.current.push(
+            new maplibregl.Marker({ element: el }).setLngLat([d.longitude, d.latitude]).addTo(map)
+          );
         });
       }
     };

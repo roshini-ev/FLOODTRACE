@@ -138,23 +138,25 @@ class GeolocationAgent:
             return []
         suffix = path.suffix.lower()
         rows: list[dict[str, Any]] = []
-        if suffix == ".csv":
-            with path.open("r", encoding="utf-8-sig", newline="") as f:
-                reader = csv.DictReader(f)
-                for r in reader:
-                    normalized = self._normalize_row(r)
-                    if normalized is not None:
-                        rows.append(normalized)
-        elif suffix == ".json":
-            data = json.loads(path.read_text(encoding="utf-8"))
-            if isinstance(data, dict):
-                data = data.get("telemetry", data.get("records", data.get("frames", [])))
-            if isinstance(data, list):
-                for r in data:
-                    if isinstance(r, dict):
+        try:
+            if suffix == ".csv":
+                with path.open("r", encoding="utf-8-sig", newline="") as f:
+                    for r in csv.DictReader(f):
                         normalized = self._normalize_row(r)
                         if normalized is not None:
                             rows.append(normalized)
+            elif suffix == ".json":
+                data = json.loads(path.read_text(encoding="utf-8"))
+                if isinstance(data, dict):
+                    data = data.get("telemetry", data.get("records", data.get("frames", [])))
+                if isinstance(data, list):
+                    for r in data:
+                        if isinstance(r, dict):
+                            normalized = self._normalize_row(r)
+                            if normalized is not None:
+                                rows.append(normalized)
+        except (OSError, json.JSONDecodeError, csv.Error, ValueError):
+            return []
         return rows
 
     def _normalize_row(self, raw: dict[str, Any]) -> dict[str, Any] | None:
@@ -192,7 +194,8 @@ class GeolocationAgent:
             "gnss_system": gnss_system,
         }
 
-    def _to_float(self, val: Any) -> float | None:
+    @staticmethod
+    def _to_float(val: Any) -> float | None:
         if val is None or val == "":
             return None
         try:

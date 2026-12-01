@@ -5,6 +5,8 @@ from __future__ import annotations
 import csv
 import io
 import json
+import re
+import shutil
 import uuid
 from pathlib import Path
 from typing import Any
@@ -61,6 +63,32 @@ ALLOWED_EXTENSIONS = {
 }
 
 
+def _sanitize_filename(raw_name: str | None) -> str:
+    base = Path(raw_name or "upload.bin").name
+    cleaned = re.sub(r"[^A-Za-z0-9._-]", "_", base).lstrip(".")
+    return cleaned or "upload.bin"
+
+
+def _parse_json_list(raw: str | None) -> list[Any]:
+    if not raw:
+        return []
+    try:
+        val = json.loads(raw)
+        return val if isinstance(val, list) else []
+    except json.JSONDecodeError:
+        return []
+
+
+def _parse_json_dict(raw: str | None) -> dict[str, Any]:
+    if not raw:
+        return {}
+    try:
+        val = json.loads(raw)
+        return val if isinstance(val, dict) else {}
+    except json.JSONDecodeError:
+        return {}
+
+
 def _to_output_url(storage_path: str | None) -> str | None:
     if not storage_path:
         return None
@@ -68,7 +96,7 @@ def _to_output_url(storage_path: str | None) -> str | None:
     try:
         rel = Path(storage_path).resolve().relative_to(Path(settings.output_dir).resolve())
         return "/outputs/" + str(rel).replace("\\", "/")
-    except Exception:
+    except (ValueError, OSError):
         return None
 
 
@@ -108,8 +136,11 @@ def get_mission(mission_id: str, db: Session = Depends(get_db)) -> Mission:
 @router.delete("/{mission_id}", status_code=204)
 def delete_mission(mission_id: str, db: Session = Depends(get_db)) -> Response:
     mission = _get_mission_or_404(db, mission_id)
+    settings = get_settings()
     db.delete(mission)
     db.commit()
+    shutil.rmtree(Path(settings.upload_dir) / mission_id, ignore_errors=True)
+    shutil.rmtree(Path(settings.output_dir) / mission_id, ignore_errors=True)
     return Response(status_code=204)
 
 
@@ -166,7 +197,7 @@ async def upload_mission_file(
             detail=f"Invalid file_category '{file_category}'. Allowed: {sorted(ALLOWED_CATEGORIES)}",
         )
 
-    filename = Path(file.filename or "upload.bin").name
+    filename = _sanitize_filename(file.filename)
     ext = Path(filename).suffix.lower()
     if ext not in ALLOWED_EXTENSIONS:
         raise HTTPException(
@@ -241,8 +272,8 @@ def get_agent_statuses(mission_id: str, db: Session = Depends(get_db)) -> list[A
             started_at=r.started_at,
             completed_at=r.completed_at,
             summary=r.summary,
-            logs=json.loads(r.logs_json or "[]"),
-            metrics=json.loads(r.metrics_json or "{}"),
+            logs=_parse_json_list(r.logs_json),
+            metrics=_parse_json_dict(r.metrics_json),
             error_message=r.error_message,
         )
         for r in runs
@@ -359,7 +390,7 @@ def get_rescue_recommendations(mission_id: str, db: Session = Depends(get_db)) -
             route_distance_m=r.route_distance_m,
             route_status=r.route_status,
             explanation=r.explanation,
-            score_breakdown=json.loads(r.score_breakdown_json or "{}"),
+            score_breakdown=_parse_json_dict(r.score_breakdown_json),
         )
         for r in rows
     ]
@@ -384,7 +415,7 @@ def _load_flood_zones_geojson(db: Session, mission_id: str) -> dict[str, Any] | 
                     features.extend(raw.get("features", []))
                 elif raw.get("type") == "Feature":
                     features.append(raw)
-            except Exception:
+            except (OSError, json.JSONDecodeError, TypeError):
                 continue
     if not features:
         return None

@@ -1,10 +1,12 @@
 """SQLite / SQLAlchemy database models and session management."""
 
+from collections.abc import Generator
 from datetime import datetime, timezone
 from sqlalchemy import (
     Boolean,
     Column,
     DateTime,
+    Engine,
     Float,
     ForeignKey,
     Integer,
@@ -12,7 +14,7 @@ from sqlalchemy import (
     Text,
     create_engine,
 )
-from sqlalchemy.orm import DeclarativeBase, relationship, sessionmaker
+from sqlalchemy.orm import DeclarativeBase, Session, relationship, sessionmaker
 
 from .config import get_settings
 
@@ -195,7 +197,7 @@ class RescueRecommendation(Base):
     mission = relationship("Mission", back_populates="rescue_recommendations")
 
 
-def create_db_engine(database_url: str | None = None):
+def create_db_engine(database_url: str | None = None) -> Engine:
     settings = get_settings()
     url = database_url or settings.database_url
     connect_args = {"check_same_thread": False} if url.startswith("sqlite") else {}
@@ -210,7 +212,7 @@ def init_db() -> None:
     Base.metadata.create_all(bind=engine)
 
 
-def get_db():
+def get_db() -> Generator[Session, None, None]:
     db = SessionLocal()
     try:
         yield db

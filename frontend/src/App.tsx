@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { api } from "./api";
 import { Sidebar } from "./components/Sidebar";
 import { DamageAssessmentPage } from "./pages/DamageAssessmentPage";
@@ -11,6 +11,9 @@ export function App() {
   const [activePage, setActivePage] = useState<PageId>("rescue");
   const [missions, setMissions] = useState<Mission[]>([]);
   const [selectedMissionId, setSelectedMissionId] = useState<string | null>(null);
+  const selectedMissionIdRef = useRef<string | null>(null);
+  selectedMissionIdRef.current = selectedMissionId;
+
   const [report, setReport] = useState<MissionReport | null>(null);
   const [agents, setAgents] = useState<AgentRun[]>([]);
   const [loading, setLoading] = useState<boolean>(false);
@@ -37,10 +40,11 @@ export function App() {
       try {
         const list = await api.listMissions();
         setMissions(list);
+        const currentId = selectedMissionIdRef.current;
         const targetId =
           preferId ||
-          (selectedMissionId && list.some((m) => m.id === selectedMissionId)
-            ? selectedMissionId
+          (currentId && list.some((m) => m.id === currentId)
+            ? currentId
             : list[0]?.id ?? null);
         setSelectedMissionId(targetId);
         if (targetId) {
@@ -53,12 +57,20 @@ export function App() {
         // Backend may be offline during isolated frontend tests
       }
     },
-    [selectedMissionId, loadMissionDetails]
+    [loadMissionDetails]
   );
 
   useEffect(() => {
-    void refreshMissions();
-  }, []);
+    let cancelled = false;
+    (async () => {
+      if (!cancelled) {
+        await refreshMissions();
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [refreshMissions]);
 
   const handleSelectMission = (id: string) => {
     setSelectedMissionId(id);

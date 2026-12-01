@@ -332,6 +332,55 @@ class VisionAgent:
                         )
         return results[:25]
 
+    @staticmethod
+    def _build_detection(
+        *,
+        source_file_id: str,
+        source_filename: str,
+        frame_index: int,
+        timestamp_sec: float,
+        label: str,
+        confidence: float,
+        x1: float,
+        y1: float,
+        x2: float,
+        y2: float,
+        width: int,
+        height: int,
+        engine_name: str,
+    ) -> DetectionItem:
+        return DetectionItem(
+            id=f"det_{uuid.uuid4().hex[:12]}",
+            source_file_id=source_file_id,
+            source_filename=source_filename,
+            frame_index=frame_index,
+            frame_timestamp_sec=timestamp_sec,
+            label=label,
+            confidence=round(confidence, 3),
+            bbox_x1=round(x1, 1),
+            bbox_y1=round(y1, 1),
+            bbox_x2=round(x2, 1),
+            bbox_y2=round(y2, 1),
+            image_width=width,
+            image_height=height,
+            detector_engine=engine_name,
+        )
+
+    @staticmethod
+    def _extract_edge_contours(
+        image: np.ndarray,
+        blur_ksize: tuple[int, int],
+        low_thresh: int,
+        high_thresh: int,
+        morph_ksize: tuple[int, int],
+    ) -> list[np.ndarray]:
+        gray = cv2.cvtColor(image, cv2.COLOR_BGR2GRAY)
+        edges = cv2.Canny(cv2.GaussianBlur(gray, blur_ksize, 0), low_thresh, high_thresh)
+        kernel = cv2.getStructuringElement(cv2.MORPH_RECT, morph_ksize)
+        closed = cv2.morphologyEx(edges, cv2.MORPH_CLOSE, kernel)
+        contours, _ = cv2.findContours(closed, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
+        return list(contours)
+
     def _detect_vehicles_opencv(
         self,
         image: np.ndarray,
@@ -342,11 +391,7 @@ class VisionAgent:
     ) -> list[DetectionItem]:
         h, w = image.shape[:2]
         img_area = float(w * h)
-        gray = cv2.cvtColor(image, cv2.COLOR_BGR2GRAY)
-        edges = cv2.Canny(cv2.GaussianBlur(gray, (5, 5), 0), 60, 160)
-        kernel = cv2.getStructuringElement(cv2.MORPH_RECT, (5, 5))
-        closed = cv2.morphologyEx(edges, cv2.MORPH_CLOSE, kernel)
-        contours, _ = cv2.findContours(closed, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
+        contours = self._extract_edge_contours(image, (5, 5), 60, 160, (5, 5))
 
         results: list[DetectionItem] = []
         for cnt in contours:
@@ -357,21 +402,20 @@ class VisionAgent:
                 rect_fill = area / max(bw * bh, 1)
                 if 1.3 <= ratio <= 3.2 and rect_fill >= 0.45:
                     results.append(
-                        DetectionItem(
-                            id=f"det_{uuid.uuid4().hex[:12]}",
+                        self._build_detection(
                             source_file_id=source_file_id,
                             source_filename=source_filename,
                             frame_index=frame_index,
-                            frame_timestamp_sec=timestamp_sec,
+                            timestamp_sec=timestamp_sec,
                             label="vehicle",
                             confidence=0.54,
-                            bbox_x1=float(x),
-                            bbox_y1=float(y),
-                            bbox_x2=float(x + bw),
-                            bbox_y2=float(y + bh),
-                            image_width=w,
-                            image_height=h,
-                            detector_engine="opencv_hog_contour",
+                            x1=float(x),
+                            y1=float(y),
+                            x2=float(x + bw),
+                            y2=float(y + bh),
+                            width=w,
+                            height=h,
+                            engine_name="opencv_hog_contour",
                         )
                     )
         return results[:15]
@@ -387,11 +431,7 @@ class VisionAgent:
     ) -> list[DetectionItem]:
         h, w = image.shape[:2]
         img_area = float(w * h)
-        gray = cv2.cvtColor(image, cv2.COLOR_BGR2GRAY)
-        edges = cv2.Canny(cv2.GaussianBlur(gray, (7, 7), 0), 50, 150)
-        kernel = cv2.getStructuringElement(cv2.MORPH_RECT, (9, 9))
-        closed = cv2.morphologyEx(edges, cv2.MORPH_CLOSE, kernel)
-        contours, _ = cv2.findContours(closed, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
+        contours = self._extract_edge_contours(image, (7, 7), 50, 150, (9, 9))
 
         results: list[DetectionItem] = []
         for cnt in contours:
@@ -401,21 +441,20 @@ class VisionAgent:
                 rect_fill = area / max(bw * bh, 1)
                 if rect_fill >= 0.5:
                     results.append(
-                        DetectionItem(
-                            id=f"det_{uuid.uuid4().hex[:12]}",
+                        self._build_detection(
                             source_file_id=source_file_id,
                             source_filename=source_filename,
                             frame_index=frame_index,
-                            frame_timestamp_sec=timestamp_sec,
+                            timestamp_sec=timestamp_sec,
                             label="building",
                             confidence=0.61,
-                            bbox_x1=float(x),
-                            bbox_y1=float(y),
-                            bbox_x2=float(x + bw),
-                            bbox_y2=float(y + bh),
-                            image_width=w,
-                            image_height=h,
-                            detector_engine=engine_name,
+                            x1=float(x),
+                            y1=float(y),
+                            x2=float(x + bw),
+                            y2=float(y + bh),
+                            width=w,
+                            height=h,
+                            engine_name=engine_name,
                         )
                     )
         return results[:12]

@@ -3,12 +3,14 @@
 from __future__ import annotations
 
 import json
-from concurrent.futures import ThreadPoolExecutor
+import logging
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
 from sqlalchemy.orm import Session
+
+logger = logging.getLogger(__name__)
 
 from .agents.accessibility_agent import AccessibilityAgent
 from .agents.damage_agent import DamageAssessmentAgent
@@ -86,27 +88,20 @@ class MissionPipeline:
             geolocations = geo_res["geolocations"]
             self._persist_geolocations(db, mission_id, geolocations)
 
-            # 3 & 4. Accessibility Agent and Damage Assessment Agent in parallel
+            # 3 & 4. Accessibility Agent and Damage Assessment Agent
             self._mark_running(db, agent_runs["accessibility"])
-            self._mark_running(db, agent_runs["damage"])
+            acc_res = self.accessibility_agent.run(
+                files,
+                SAMPLE_VELACHERY_ROADS if SAMPLE_VELACHERY_ROADS.exists() else None,
+            )
 
-            with ThreadPoolExecutor(max_workers=2) as pool:
-                acc_future = pool.submit(
-                    self.accessibility_agent.run,
-                    files,
-                    SAMPLE_VELACHERY_ROADS if SAMPLE_VELACHERY_ROADS.exists() else None,
-                )
-                # Run accessibility first to obtain flood_union_wgs if flood mask exists,
-                # while damage assessment can run concurrently once flood mask is parsed
-                acc_res = acc_future.result()
-                dmg_future = pool.submit(
-                    self.damage_agent.run,
-                    detections,
-                    geolocations,
-                    files,
-                    acc_res.get("flood_union_wgs"),
-                )
-                dmg_res = dmg_future.result()
+            self._mark_running(db, agent_runs["damage"])
+            dmg_res = self.damage_agent.run(
+                detections,
+                geolocations,
+                files,
+                acc_res.get("flood_union_wgs"),
+            )
 
             self._save_agent_run(db, agent_runs["accessibility"], acc_res)
             self._save_agent_run(db, agent_runs["damage"], dmg_res)
@@ -136,6 +131,7 @@ class MissionPipeline:
             return mission
 
         except Exception as exc:
+            logger.exception("Mission pipeline failed for mission_id=%s", mission_id)
             mission.status = "failed"
             mission.error_message = str(exc)
             mission.updated_at = utcnow()

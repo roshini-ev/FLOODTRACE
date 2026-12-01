@@ -230,3 +230,54 @@ def test_damage_agent_distinguishes_flood_exposure_from_structural_damage(tmp_pa
     item = dmg_res["damage_assessments"][0]
     assert item.flood_exposed is True
     assert item.damage_class == "flood_exposure"
+
+
+def test_geolocation_handles_malformed_json_telemetry(tmp_path: Path) -> None:
+    bad_json = tmp_path / "broken_telemetry.json"
+    bad_json.write_text("{not-valid-json", encoding="utf-8")
+
+    det = DetectionItem(
+        id="det_bad",
+        source_file_id="f1",
+        source_filename="img.jpg",
+        frame_index=0,
+        frame_timestamp_sec=0.0,
+        label="person",
+        confidence=0.75,
+        bbox_x1=10,
+        bbox_y1=10,
+        bbox_x2=40,
+        bbox_y2=50,
+        image_width=640,
+        image_height=480,
+        detector_engine="opencv_hog_contour",
+    )
+    res = GeolocationAgent().run(
+        [det],
+        files=[{"id": "t1", "filename": "broken_telemetry.json", "file_category": "gnss_telemetry", "storage_path": str(bad_json)}],
+    )
+    assert res["metrics"]["unlocated"] == 1
+    assert res["geolocations"][0].location_status == "unlocated"
+
+
+def test_upload_sanitizes_filename_and_delete_cleans_disk(client: TestClient) -> None:
+    from app.config import get_settings
+
+    m_res = client.post("/api/missions", json={"name": "Sanitization Test"})
+    mid = m_res.json()["id"]
+
+    up = client.post(
+        f"/api/missions/{mid}/upload",
+        data={"file_category": "gnss_telemetry"},
+        files={"file": ("../../etc/evil telemetry?.csv", b"latitude,longitude\n12.97,80.22\n", "text/csv")},
+    )
+    assert up.status_code == 201
+    assert "/" not in up.json()["filename"]
+    assert ".." not in up.json()["filename"]
+
+    upload_dir = Path(get_settings().upload_dir) / mid
+    assert upload_dir.exists()
+
+    del_res = client.delete(f"/api/missions/{mid}")
+    assert del_res.status_code == 204
+    assert not upload_dir.exists()
