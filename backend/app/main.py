@@ -31,9 +31,19 @@ app = FastAPI(
     lifespan=lifespan,
 )
 
+cors_origins = list(
+    dict.fromkeys(
+        [
+            "https://frontend-chi-fawn-20.vercel.app",
+            *[o for o in settings.cors_origin_list if o != "*"],
+        ]
+    )
+)
+
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=settings.cors_origin_list,
+    allow_origins=cors_origins,
+    allow_origin_regex=r"https://.*\.vercel\.app",
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
