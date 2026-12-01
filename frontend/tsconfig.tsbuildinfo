@@ -1,0 +1,1 @@
+{"root":["./src/app.test.tsx","./src/app.tsx","./src/api.ts","./src/main.tsx","./src/setuptests.ts","./src/types.ts","./src/components/disastermap.tsx","./src/components/sidebar.tsx","./src/pages/damageassessmentpage.tsx","./src/pages/reportspage.tsx","./src/pages/rescueroutepage.tsx","./src/pages/uploadmissionpage.tsx"],"version":"5.9.3"}

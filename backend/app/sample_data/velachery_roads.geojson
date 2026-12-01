@@ -1,0 +1,66 @@
+{
+  "type": "FeatureCollection",
+  "name": "Velachery_OSM_Reference_Roads",
+  "features": [
+    {
+      "type": "Feature",
+      "properties": {"osm_id": "vel_101", "name": "Velachery Main Road (North)", "highway": "primary"},
+      "geometry": {"type": "LineString", "coordinates": [[80.2180, 12.9850], [80.2195, 12.9810], [80.2206, 12.9775]]}
+    },
+    {
+      "type": "Feature",
+      "properties": {"osm_id": "vel_102", "name": "Velachery Main Road (South)", "highway": "primary"},
+      "geometry": {"type": "LineString", "coordinates": [[80.2206, 12.9775], [80.2215, 12.9740], [80.2225, 12.9705]]}
+    },
+    {
+      "type": "Feature",
+      "properties": {"osm_id": "vel_103", "name": "100 Feet Velachery Bypass Road", "highway": "primary"},
+      "geometry": {"type": "LineString", "coordinates": [[80.2145, 12.9785], [80.2175, 12.9780], [80.2206, 12.9775]]}
+    },
+    {
+      "type": "Feature",
+      "properties": {"osm_id": "vel_104", "name": "Taramani Link Road", "highway": "secondary"},
+      "geometry": {"type": "LineString", "coordinates": [[80.2206, 12.9775], [80.2245, 12.9772], [80.2285, 12.9770]]}
+    },
+    {
+      "type": "Feature",
+      "properties": {"osm_id": "vel_105", "name": "Vijayanagar 1st Main Road", "highway": "residential"},
+      "geometry": {"type": "LineString", "coordinates": [[80.2195, 12.9810], [80.2230, 12.9812], [80.2265, 12.9810]]}
+    },
+    {
+      "type": "Feature",
+      "properties": {"osm_id": "vel_106", "name": "Dhandeeswaram Nagar Main Road", "highway": "residential"},
+      "geometry": {"type": "LineString", "coordinates": [[80.2230, 12.9812], [80.2245, 12.9772]]}
+    },
+    {
+      "type": "Feature",
+      "properties": {"osm_id": "vel_107", "name": "Baby Nagar 2nd Avenue", "highway": "residential"},
+      "geometry": {"type": "LineString", "coordinates": [[80.2245, 12.9772], [80.2255, 12.9735], [80.2215, 12.9740]]}
+    },
+    {
+      "type": "Feature",
+      "properties": {"osm_id": "vel_108", "name": "VGP Selva Nagar Cross Street", "highway": "residential"},
+      "geometry": {"type": "LineString", "coordinates": [[80.2175, 12.9780], [80.2178, 12.9742], [80.2215, 12.9740]]}
+    },
+    {
+      "type": "Feature",
+      "properties": {"osm_id": "vel_109", "name": "TANSI Nagar 1st Street", "highway": "residential"},
+      "geometry": {"type": "LineString", "coordinates": [[80.2265, 12.9810], [80.2285, 12.9770]]}
+    },
+    {
+      "type": "Feature",
+      "properties": {"osm_id": "vel_110", "name": "Velachery Lake Bund Road", "highway": "tertiary"},
+      "geometry": {"type": "LineString", "coordinates": [[80.2145, 12.9785], [80.2148, 12.9745], [80.2178, 12.9742]]}
+    },
+    {
+      "type": "Feature",
+      "properties": {"osm_id": "vel_111", "name": "Seshadripuram Cross Road", "highway": "residential"},
+      "geometry": {"type": "LineString", "coordinates": [[80.2180, 12.9850], [80.2145, 12.9785]]}
+    },
+    {
+      "type": "Feature",
+      "properties": {"osm_id": "vel_112", "name": "Pallikaranai Marsh Connector", "highway": "secondary"},
+      "geometry": {"type": "LineString", "coordinates": [[80.2225, 12.9705], [80.2260, 12.9708], [80.2255, 12.9735]]}
+    }
+  ]
+}

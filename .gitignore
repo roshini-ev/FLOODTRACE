@@ -1,0 +1,56 @@
+# Dependencies & Environments
+node_modules/
+frontend/node_modules/
+.venv/
+venv/
+env/
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+
+# Build outputs
+frontend/dist/
+frontend/build/
+dist/
+build/
+*.egg-info/
+
+# Environment & Secrets
+.env
+.env.local
+.env.*.local
+backend/.env
+frontend/.env
+
+# Local databases, uploads, outputs, logs
+*.db
+*.sqlite
+*.sqlite3
+backend/data/
+backend/uploads/
+backend/outputs/
+uploads/
+outputs/
+logs/
+*.log
+
+# Model weights & large media
+*.pt
+*.pth
+*.onnx
+*.weights
+*.tflite
+*.mp4
+*.avi
+*.mov
+*.mkv
+*.tif
+*.tiff
+
+# OS & IDE
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+.vercel/
