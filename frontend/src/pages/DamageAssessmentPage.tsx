@@ -152,6 +152,7 @@ export function DamageAssessmentPage({ report, onNavigate }: DamageAssessmentPag
                 </span>
                 <button
                   type="button"
+                  aria-label="Close damage evidence panel"
                   onClick={() => setSelectedDamage(null)}
                   className="text-slate-400 hover:text-slate-200"
                 >

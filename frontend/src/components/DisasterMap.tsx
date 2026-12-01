@@ -218,6 +218,7 @@ export function DisasterMap({
           const el = document.createElement("button");
           el.type = "button";
           el.title = `Priority #${r.priority_rank}: ${r.target_label}`;
+          el.setAttribute("aria-label", `Priority ${r.priority_rank}: ${r.target_label}`);
           const bg =
             r.priority_level === "critical"
               ? "bg-red-600 border-red-200"
@@ -251,6 +252,7 @@ export function DisasterMap({
           const el = document.createElement("button");
           el.type = "button";
           el.title = `${d.structure_name} (${d.damage_class})`;
+          el.setAttribute("aria-label", `${d.structure_name}, ${d.damage_class.replace(/_/g, " ")}`);
           const color =
             d.damage_class === "confirmed_damage" || d.damage_class === "suspected_structural_damage"
               ? "bg-rose-600 border-rose-200"

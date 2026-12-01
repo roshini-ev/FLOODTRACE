@@ -119,11 +119,11 @@ export function ReportsPage({ report, onNavigate }: ReportsPageProps) {
           <table className="w-full text-left text-xs">
             <thead className="bg-slate-900 text-slate-400 border-b border-slate-800">
               <tr>
-                <th className="px-3 py-2">Rank</th>
-                <th className="px-3 py-2">Target</th>
-                <th className="px-3 py-2">Score</th>
-                <th className="px-3 py-2">Route</th>
-                <th className="px-3 py-2">Explanation</th>
+                <th scope="col" className="px-3 py-2">Rank</th>
+                <th scope="col" className="px-3 py-2">Target</th>
+                <th scope="col" className="px-3 py-2">Score</th>
+                <th scope="col" className="px-3 py-2">Route</th>
+                <th scope="col" className="px-3 py-2">Explanation</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-800 text-slate-200">

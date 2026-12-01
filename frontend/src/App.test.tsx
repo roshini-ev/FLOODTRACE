@@ -13,11 +13,21 @@ describe("FLOODTRACE UI", () => {
     expect(within(nav).getByRole("button", { name: /Upload Mission Data/i })).toBeInTheDocument();
     expect(within(nav).getByRole("button", { name: /Reports/i })).toBeInTheDocument();
 
+    expect(within(nav).getByRole("button", { name: /Rescue Route Detection/i })).toHaveAttribute(
+      "aria-current",
+      "page"
+    );
+
     expect(screen.getByRole("heading", { name: /Rescue Route Detection/i })).toBeInTheDocument();
     expect(screen.getByText(/No processed mission data/i)).toBeInTheDocument();
+
+    const layersBtn = screen.getByRole("button", { name: /Layers/i });
+    expect(layersBtn).toHaveAttribute("aria-expanded", "false");
+    fireEvent.click(layersBtn);
+    expect(layersBtn).toHaveAttribute("aria-expanded", "true");
   });
 
-  it("navigates across all 4 pages cleanly", () => {
+  it("navigates across all 4 pages cleanly and exposes accessible upload controls", () => {
     render(<App />);
     const nav = screen.getByRole("navigation", { name: /main navigation/i });
 
@@ -26,6 +36,10 @@ describe("FLOODTRACE UI", () => {
 
     fireEvent.click(within(nav).getByRole("button", { name: /Upload Mission Data/i }));
     expect(screen.getByRole("heading", { name: /Upload Mission Data/i })).toBeInTheDocument();
+    expect(screen.getByLabelText(/Mission Name/i)).toBeInTheDocument();
+    expect(screen.getByLabelText(/Geographical Area/i)).toBeInTheDocument();
+    const dropzone = screen.getByRole("button", { name: /Upload mission files/i });
+    expect(dropzone).toHaveAttribute("tabindex", "0");
     expect(screen.getByRole("button", { name: /Load Velachery Demo Dataset/i })).toBeInTheDocument();
 
     fireEvent.click(within(nav).getByRole("button", { name: /Reports/i }));

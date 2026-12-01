@@ -141,12 +141,12 @@ export function UploadMissionPage({
       </div>
 
       {error && (
-        <div className="p-3 rounded bg-red-950/70 border border-red-800 text-xs text-red-200">
+        <div role="alert" aria-live="assertive" className="p-3 rounded bg-red-950/70 border border-red-800 text-xs text-red-200">
           {error}
         </div>
       )}
       {notice && (
-        <div className="p-3 rounded bg-sky-950/60 border border-sky-800 text-xs text-sky-200 flex items-center justify-between gap-2">
+        <div role="status" aria-live="polite" className="p-3 rounded bg-sky-950/60 border border-sky-800 text-xs text-sky-200 flex items-center justify-between gap-2">
           <span>{notice}</span>
           <button
             type="button"
@@ -164,8 +164,9 @@ export function UploadMissionPage({
         className="p-4 rounded-md bg-[#0b1120] border border-slate-800 grid grid-cols-1 md:grid-cols-12 gap-3 items-end"
       >
         <div className="md:col-span-5">
-          <label className="block text-[11px] text-slate-400 mb-1">Mission Name</label>
+          <label htmlFor="mission-name-input" className="block text-[11px] text-slate-400 mb-1">Mission Name</label>
           <input
+            id="mission-name-input"
             type="text"
             value={missionName}
             onChange={(e) => setMissionName(e.target.value)}
@@ -174,8 +175,9 @@ export function UploadMissionPage({
           />
         </div>
         <div className="md:col-span-5">
-          <label className="block text-[11px] text-slate-400 mb-1">Geographical Area</label>
+          <label htmlFor="mission-area-input" className="block text-[11px] text-slate-400 mb-1">Geographical Area</label>
           <input
+            id="mission-area-input"
             type="text"
             value={areaName}
             onChange={(e) => setAreaName(e.target.value)}
@@ -217,6 +219,9 @@ export function UploadMissionPage({
         </div>
 
         <div
+          role="button"
+          tabIndex={0}
+          aria-label="Upload mission files: drag and drop or press Enter to browse"
           onDragOver={(e) => {
             e.preventDefault();
             setDragActive(true);
@@ -228,13 +233,19 @@ export function UploadMissionPage({
             void handleFiles(e.dataTransfer.files);
           }}
           onClick={() => fileInputRef.current?.click()}
+          onKeyDown={(e) => {
+            if (e.key === "Enter" || e.key === " ") {
+              e.preventDefault();
+              fileInputRef.current?.click();
+            }
+          }}
           className={`border-2 border-dashed rounded-md p-6 text-center cursor-pointer transition-colors ${
             dragActive
               ? "border-sky-400 bg-sky-950/20"
               : "border-slate-700 hover:border-slate-500 bg-slate-900/40"
           }`}
         >
-          <UploadCloud className="w-6 h-6 text-sky-400 mx-auto mb-2" />
+          <UploadCloud className="w-6 h-6 text-sky-400 mx-auto mb-2" aria-hidden="true" />
           <p className="text-xs font-medium text-slate-200">
             Drag and drop mission files here, or click to browse
           </p>
@@ -245,13 +256,22 @@ export function UploadMissionPage({
             ref={fileInputRef}
             type="file"
             multiple
+            tabIndex={-1}
+            aria-hidden="true"
             className="hidden"
             onChange={(e) => void handleFiles(e.target.files)}
           />
         </div>
 
         {uploadProgress !== null && (
-          <div className="w-full bg-slate-800 rounded h-2 overflow-hidden">
+          <div
+            role="progressbar"
+            aria-label="File upload progress"
+            aria-valuenow={uploadProgress}
+            aria-valuemin={0}
+            aria-valuemax={100}
+            className="w-full bg-slate-800 rounded h-2 overflow-hidden"
+          >
             <div
               className="bg-sky-500 h-full transition-all"
               style={{ width: `${uploadProgress}%` }}

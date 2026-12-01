@@ -221,21 +221,20 @@ class VisionAgent:
                     else:
                         continue
                     items.append(
-                        DetectionItem(
-                            id=f"det_{uuid.uuid4().hex[:12]}",
+                        self._build_detection(
                             source_file_id=source_file_id,
                             source_filename=source_filename,
                             frame_index=frame_index,
-                            frame_timestamp_sec=timestamp_sec,
+                            timestamp_sec=timestamp_sec,
                             label=label,
-                            confidence=round(conf, 3),
-                            bbox_x1=round(x1, 1),
-                            bbox_y1=round(y1, 1),
-                            bbox_x2=round(x2, 1),
-                            bbox_y2=round(y2, 1),
-                            image_width=w,
-                            image_height=h,
-                            detector_engine="yolov8",
+                            confidence=conf,
+                            x1=x1,
+                            y1=y1,
+                            x2=x2,
+                            y2=y2,
+                            width=w,
+                            height=h,
+                            engine_name="yolov8",
                         )
                     )
             # Also run structural contour detection for buildings (not in COCO)
@@ -279,21 +278,20 @@ class VisionAgent:
             for (x, y, bw, bh), weight in zip(rects, weights):
                 conf = float(min(0.95, max(0.42, 0.5 + 0.15 * float(weight))))
                 results.append(
-                    DetectionItem(
-                        id=f"det_{uuid.uuid4().hex[:12]}",
+                    self._build_detection(
                         source_file_id=source_file_id,
                         source_filename=source_filename,
                         frame_index=frame_index,
-                        frame_timestamp_sec=timestamp_sec,
+                        timestamp_sec=timestamp_sec,
                         label="person",
-                        confidence=round(conf, 3),
-                        bbox_x1=float(x),
-                        bbox_y1=float(y),
-                        bbox_x2=float(x + bw),
-                        bbox_y2=float(y + bh),
-                        image_width=w,
-                        image_height=h,
-                        detector_engine="opencv_hog_contour",
+                        confidence=conf,
+                        x1=float(x),
+                        y1=float(y),
+                        x2=float(x + bw),
+                        y2=float(y + bh),
+                        width=w,
+                        height=h,
+                        engine_name="opencv_hog_contour",
                     )
                 )
 
@@ -313,21 +311,20 @@ class VisionAgent:
                     aspect = bh / max(bw, 1)
                     if 0.4 <= aspect <= 3.5:
                         results.append(
-                            DetectionItem(
-                                id=f"det_{uuid.uuid4().hex[:12]}",
+                            self._build_detection(
                                 source_file_id=source_file_id,
                                 source_filename=source_filename,
                                 frame_index=frame_index,
-                                frame_timestamp_sec=timestamp_sec,
+                                timestamp_sec=timestamp_sec,
                                 label="person",
                                 confidence=0.58,
-                                bbox_x1=float(x),
-                                bbox_y1=float(y),
-                                bbox_x2=float(x + bw),
-                                bbox_y2=float(y + bh),
-                                image_width=w,
-                                image_height=h,
-                                detector_engine="opencv_hog_contour",
+                                x1=float(x),
+                                y1=float(y),
+                                x2=float(x + bw),
+                                y2=float(y + bh),
+                                width=w,
+                                height=h,
+                                engine_name="opencv_hog_contour",
                             )
                         )
         return results[:25]

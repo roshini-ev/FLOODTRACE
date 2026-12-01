@@ -78,6 +78,8 @@ export function RescueRoutePage({ report, loading, onNavigate }: RescueRoutePage
         <div className="absolute top-3 left-3 z-10">
           <button
             type="button"
+            aria-expanded={showLayerMenu}
+            aria-controls="map-layers-menu"
             onClick={() => setShowLayerMenu((v) => !v)}
             className="flex items-center gap-1.5 px-3 py-1.5 rounded bg-[#0b1120]/95 border border-slate-700 text-xs font-medium text-slate-200 hover:border-slate-500"
           >
@@ -85,7 +87,7 @@ export function RescueRoutePage({ report, loading, onNavigate }: RescueRoutePage
             Layers
           </button>
           {showLayerMenu && (
-            <div className="mt-1.5 w-48 p-2.5 rounded bg-[#0b1120]/95 border border-slate-700 space-y-1.5 text-xs">
+            <div id="map-layers-menu" className="mt-1.5 w-48 p-2.5 rounded bg-[#0b1120]/95 border border-slate-700 space-y-1.5 text-xs">
               {(
                 [
                   ["floodZones", "Flood Zones"],

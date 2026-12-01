@@ -281,3 +281,85 @@ def test_upload_sanitizes_filename_and_delete_cleans_disk(client: TestClient) ->
     del_res = client.delete(f"/api/missions/{mid}")
     assert del_res.status_code == 204
     assert not upload_dir.exists()
+
+
+def test_accessibility_agent_verified_vs_estimated_and_graph(tmp_path: Path) -> None:
+    from app.agents.accessibility_agent import AccessibilityAgent
+
+    roads = {
+        "type": "FeatureCollection",
+        "features": [
+            {
+                "type": "Feature",
+                "properties": {"id": "r1", "name": "Verified Dry Rd", "verified_status": "accessible"},
+                "geometry": {"type": "LineString", "coordinates": [[80.215, 12.975], [80.218, 12.975]]},
+            },
+            {
+                "type": "Feature",
+                "properties": {"id": "r2", "name": "Flooded Ave"},
+                "geometry": {"type": "LineString", "coordinates": [[80.220, 12.975], [80.224, 12.975]]},
+            },
+        ],
+    }
+    flood = {
+        "type": "FeatureCollection",
+        "features": [
+            {
+                "type": "Feature",
+                "properties": {},
+                "geometry": {
+                    "type": "Polygon",
+                    "coordinates": [[[80.219, 12.973], [80.225, 12.973], [80.225, 12.977], [80.219, 12.977], [80.219, 12.973]]],
+                },
+            }
+        ],
+    }
+    road_path = tmp_path / "roads.geojson"
+    flood_path = tmp_path / "flood.geojson"
+    road_path.write_text(json.dumps(roads), encoding="utf-8")
+    flood_path.write_text(json.dumps(flood), encoding="utf-8")
+
+    res = AccessibilityAgent().run([
+        {"file_category": "road_network", "filename": "roads.geojson", "storage_path": str(road_path)},
+        {"file_category": "flood_mask", "filename": "flood.geojson", "storage_path": str(flood_path)},
+    ])
+    by_name = {s.road_name: s for s in res["road_segments"]}
+    assert by_name["Verified Dry Rd"].evidence_type == "verified"
+    assert by_name["Verified Dry Rd"].accessibility_status == "accessible"
+    assert by_name["Flooded Ave"].evidence_type == "estimated"
+    assert by_name["Flooded Ave"].accessibility_status == "flooded"
+    # Flooded road must be excluded from the traversable NetworkX graph
+    assert res["graph"].number_of_edges() == 1
+
+
+def test_rescue_agent_isolation_and_priority_ordering() -> None:
+    import networkx as nx
+    from shapely.geometry import Polygon
+    from app.agents.geolocation_agent import GeolocationItem
+    from app.agents.rescue_agent import RescueDecisionAgent
+
+    det_dry = DetectionItem("d1", "f1", "dry.jpg", 0, 0.0, "person", 0.85, 0, 0, 20, 40, 640, 480, "opencv")
+    det_iso = DetectionItem("d2", "f1", "flood.jpg", 0, 1.0, "person", 0.85, 0, 0, 20, 40, 640, 480, "opencv")
+
+    geo_dry = GeolocationItem("g1", "d1", "person", 12.9800, 80.2150, 60.0, None, None, "44N", "NavIC", "located", 5.0, 0.9, "0s", 0.0, -90.0, 0.0, "")
+    geo_iso = GeolocationItem("g2", "d2", "person", 12.9740, 80.2280, 60.0, None, None, "44N", "NavIC", "located", 5.0, 0.9, "1s", 0.0, -90.0, 0.0, "")
+
+    graph = nx.Graph()
+    graph.add_edge((80.2150, 12.9800), (80.2160, 12.9800), weight=100.0, length_m=100.0, status="accessible", road_name="Safe Rd", coords=[(80.2150, 12.9800), (80.2160, 12.9800)])
+    flood_poly = Polygon([(80.226, 12.972), (80.230, 12.972), (80.230, 12.976), (80.226, 12.976)])
+
+    res = RescueDecisionAgent().run(
+        detections=[det_dry, det_iso],
+        geolocations=[geo_dry, geo_iso],
+        road_segments=[],
+        graph=graph,
+        damage_assessments=[],
+        flood_union_wgs=flood_poly,
+    )
+    recs = res["recommendations"]
+    assert len(recs) == 2
+    assert recs[0].detection_id == "d2"
+    assert recs[0].is_potentially_isolated is True
+    assert recs[1].detection_id == "d1"
+    assert recs[1].is_potentially_isolated is False
+    assert recs[0].priority_score > recs[1].priority_score

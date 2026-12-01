@@ -1,6 +1,7 @@
 """FLOODTRACE FastAPI application entrypoint."""
 
 from contextlib import asynccontextmanager
+import logging
 from pathlib import Path
 
 from fastapi import FastAPI, Request
@@ -11,6 +12,8 @@ from fastapi.staticfiles import StaticFiles
 from .config import get_settings
 from .database import init_db
 from .routers.missions import router as missions_router
+
+logger = logging.getLogger(__name__)
 
 
 @asynccontextmanager
@@ -63,7 +66,10 @@ def health_check() -> dict[str, str]:
 
 @app.exception_handler(Exception)
 async def global_exception_handler(_request: Request, exc: Exception) -> JSONResponse:
-    return JSONResponse(
-        status_code=500,
-        content={"detail": f"Internal server error: {str(exc)}"},
+    logger.exception("Unhandled application error: %s", exc)
+    detail = (
+        "Internal server error."
+        if settings.env == "production"
+        else f"Internal server error: {str(exc)}"
     )
+    return JSONResponse(status_code=500, content={"detail": detail})

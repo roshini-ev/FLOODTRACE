@@ -110,42 +110,14 @@ class DamageAssessmentAgent:
                 affected_area_sqm = round(area_px * (gsd_m ** 2), 1)
 
             # Strict classification rule: floodwater surrounding a building NEVER implies structural damage alone
-            if has_before_after and before_after_score is not None and before_after_score >= 0.38 and visual_disruption >= 0.28:
-                damage_class = "confirmed_damage"
-                severity = "critical" if before_after_score >= 0.55 else "high"
-                confidence = round(min(0.92, 0.55 + before_after_score * 0.5), 3)
-                evidence = (
-                    f"Before/after structural change ({before_after_score:.2f}) corroborated by "
-                    f"post-event visual disruption ({visual_disruption:.2f})."
-                )
-            elif visual_disruption >= 0.34:
-                damage_class = "suspected_structural_damage"
-                severity = "high"
-                confidence = round(min(0.82, 0.45 + visual_disruption * 0.6), 3)
-                evidence = (
-                    f"High roof/wall edge irregularity and texture disruption ({visual_disruption:.2f}) "
-                    "observed in imagery; requires ground verification."
-                )
-            elif visual_disruption >= 0.22:
-                damage_class = "visible_damage"
-                severity = "moderate"
-                confidence = round(min(0.78, 0.42 + visual_disruption * 0.55), 3)
-                evidence = (
-                    f"Moderate visible surface anomaly ({visual_disruption:.2f}) detected on structure."
-                )
-            elif flood_exposed:
-                damage_class = "flood_exposure"
-                severity = "moderate"
-                confidence = round(min(0.85, 0.65 + (geo.location_confidence * 0.2 if geo else 0.0)), 3)
-                evidence = (
-                    "Structure is surrounded by or adjacent to mapped floodwater. "
-                    "Classified as flood exposure only (no structural damage evidence)."
-                )
-            else:
-                damage_class = "none"
-                severity = "low"
-                confidence = round(b.confidence, 3)
-                evidence = "No visible damage or flood exposure detected."
+            damage_class, severity, confidence, evidence = self._classify_structure(
+                has_before_after=has_before_after,
+                before_after_score=before_after_score,
+                visual_disruption=visual_disruption,
+                flood_exposed=flood_exposed,
+                detection_confidence=b.confidence,
+                location_confidence=geo.location_confidence if geo else 0.0,
+            )
 
             assessments.append(
                 DamageAssessmentItem(
@@ -189,6 +161,56 @@ class DamageAssessmentAgent:
             ),
             "status": "completed",
         }
+
+    @staticmethod
+    def _classify_structure(
+        *,
+        has_before_after: bool,
+        before_after_score: float | None,
+        visual_disruption: float,
+        flood_exposed: bool,
+        detection_confidence: float,
+        location_confidence: float,
+    ) -> tuple[str, str, float, str]:
+        if has_before_after and before_after_score is not None and before_after_score >= 0.38 and visual_disruption >= 0.28:
+            severity = "critical" if before_after_score >= 0.55 else "high"
+            confidence = round(min(0.92, 0.55 + before_after_score * 0.5), 3)
+            return (
+                "confirmed_damage",
+                severity,
+                confidence,
+                f"Before/after structural change ({before_after_score:.2f}) corroborated by "
+                f"post-event visual disruption ({visual_disruption:.2f}).",
+            )
+        if visual_disruption >= 0.34:
+            return (
+                "suspected_structural_damage",
+                "high",
+                round(min(0.82, 0.45 + visual_disruption * 0.6), 3),
+                f"High roof/wall edge irregularity and texture disruption ({visual_disruption:.2f}) "
+                "observed in imagery; requires ground verification.",
+            )
+        if visual_disruption >= 0.22:
+            return (
+                "visible_damage",
+                "moderate",
+                round(min(0.78, 0.42 + visual_disruption * 0.55), 3),
+                f"Moderate visible surface anomaly ({visual_disruption:.2f}) detected on structure.",
+            )
+        if flood_exposed:
+            return (
+                "flood_exposure",
+                "moderate",
+                round(min(0.85, 0.65 + (location_confidence * 0.2)), 3),
+                "Structure is surrounded by or adjacent to mapped floodwater. "
+                "Classified as flood exposure only (no structural damage evidence).",
+            )
+        return (
+            "none",
+            "low",
+            round(detection_confidence, 3),
+            "No visible damage or flood exposure detected.",
+        )
 
     def _compute_before_after_change(self, pre_path: Path, post_path: Path) -> float | None:
         pre = cv2.imread(str(pre_path), cv2.IMREAD_GRAYSCALE)

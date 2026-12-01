@@ -26,6 +26,17 @@ All agents execute through a unified mission-processing pipeline (`INPUT DATA ->
 5. **Rescue Decision Agent (`backend/app/agents/rescue_agent.py`)**
    - Identifies potentially isolated people, computes a deterministic, explainable rescue priority score (0–100), and computes accessible rescue routes via `NetworkX`.
 
+## Vertical, Decision Logic & Assumptions
+
+- **Chosen Vertical:** Disaster Management & Emergency Response (Urban Flood Intelligence — Velachery, Chennai).
+- **Deterministic Priority Scoring (0–100):** Combines isolation status (`35` pts if isolated vs `8` pts), flood exposure (`0–25` pts), road accessibility penalty (`0–20` pts), nearby structural damage (`0–10` pts), and detection/geolocation confidence (`0–10` pts), returning a human-readable explanation for every ranked target.
+- **Safety & Epistemic Assumptions:**
+  - Software-only upload workflow; no live drone or satellite feed is claimed or required.
+  - A detected person is labelled `potentially isolated` only when inside a mapped flood polygon, >80m from an accessible road node, or unreachable on the `NetworkX` road graph.
+  - Floodwater surrounding a building is classified as `flood_exposure` only, never `confirmed_damage` or `suspected_structural_damage` without structural evidence.
+  - Detections without GNSS telemetry are marked `unlocated` (`latitude: null`, `longitude: null`).
+  - Demonstration datasets are explicitly tagged `demonstration` / `simulated`.
+
 ## Tech Stack
 
 - **Frontend:** React, TypeScript, Vite, Tailwind CSS, MapLibre GL JS
